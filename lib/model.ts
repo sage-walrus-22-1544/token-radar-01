@@ -1,5 +1,16 @@
-// Token Radar model v6: one sealed snapshot in, one ranked board out.
-// (v6 keeps v5's values for every protocol exactly - the same multiples,
+// Token Radar model v7: one sealed snapshot in, one ranked board out.
+// (v7 keeps v6's values, ranking and farm plans exactly - every
+// protocol's implied value, its farm plan and its place on the board are
+// unchanged - and fixes the counts the dashboard states about its own
+// board. v6's lede counted every non-watchlist row as "earlier ones
+// below that floor", but 20 of the 158 non-watchlist rows sit at or above
+// the $50M floor: the lede overstated the below-floor group by 20 and
+// left those 20 rows unaccounted for. v7 counts the below-floor rows
+// (138) and the above-floor rows that are not on the watchlist (20)
+// separately, so the lede's arithmetic - 40 watchlist + 138 below the
+// floor + 20 above the floor, not on the watchlist = 198 - matches the
+// board it describes.
+// v6 keeps v5's values for every protocol exactly - the same multiples,
 // adjustments, plausibility factor and tie-nudge, computed over the full
 // records-no-token set - and changes only who is ranked: a protocol whose
 // value already trades by proxy leaves the ranking and is tracked in a
@@ -83,7 +94,7 @@ export interface Snapshot {
   watchlist: string[];
 }
 
-export const MODEL_VERSION = 'radar-6';
+export const MODEL_VERSION = 'radar-7';
 
 /** Categories need at least this many tokenized peers before their own median is trusted. */
 export const MIN_PEERS = 3;
@@ -214,6 +225,8 @@ export interface RadarData {
   watchlist_size: number;
   board_size: number;
   early_size: number;
+  /** Rows at or above the floor that are not on the watchlist: the third group the lede names, so its arithmetic adds up. */
+  above_floor_size: number;
   live_size: number;
   proxy_size: number;
   total_implied_usd: number;
@@ -759,7 +772,8 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
     scanned: snapshot.protocols.length,
     watchlist_size: snapshot.watchlist.length,
     board_size: board.length,
-    early_size: board.filter((r) => !r.watchlist).length,
+    early_size: board.filter((r) => r.tvl_usd < snapshot.floor_usd).length,
+    above_floor_size: board.filter((r) => !r.watchlist && r.tvl_usd >= snapshot.floor_usd).length,
     live_size: live.length,
     proxy_size: proxies.length,
     total_implied_usd: board.reduce((n, r) => n + r.implied_value_usd, 0),
