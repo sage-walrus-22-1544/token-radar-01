@@ -15,7 +15,7 @@ whose value does not already trade by proxy** by an implied launch value,
 tracks the proxy products separately and unranked, and writes a static
 dashboard a reader can use.
 
-## The value model (radar-6)
+## The value model (radar-7)
 
 Every figure is computed from the snapshot at run time; no protocol is
 hand-valued.
@@ -38,7 +38,7 @@ hand-valued.
    carrying the whole word *wrapped*, *staked* or *staking*; or a name
    beginning with an exchange's name (Binance, Coinbase, Bybit, Kraken,
    Bitget, OKX, Bitfinex, Gemini). Such a protocol is **not ranked**:
-   radar-6 moves it out of the board into a separate, unranked section
+   radar-7 moves it out of the board into a separate, unranked section
    of the dashboard — badged TRADES BY PROXY, with the reason (e.g.
    *wrapped product: value trades via parent token*) and its farm plan —
    and its implied value is still computed with the **0.04** factor as a
@@ -50,11 +50,20 @@ hand-valued.
    is the genuine rows of that order — 198 of this snapshot's 342 — so
    every ranked row keeps exactly the value radar-5 gave it.
 
+Radar-7 keeps radar-6's values, ranking and farm plans exactly and
+changes only the counts the dashboard states about its own board:
+radar-6's lede counted every non-watchlist row as an "earlier one below
+that floor", but 20 of the 158 non-watchlist rows sit at or above the
+$50M floor. Radar-7 counts the groups separately — 40 watchlist
+protocols at or above the floor, 138 earlier ones below it, and 20 more
+above the floor that are not on the watchlist — so the lede's
+arithmetic (40 + 138 + 20 = 198) matches the board it describes.
+
 Each board row — and each row of the unranked proxy section — also
 carries a five-step farm plan generated from the
 protocol's own category, working chain, TVL tier and age — the action the
 category implies, a capital tier, a weekly cadence, a holding window, and
-claim hygiene. Radar-6 keeps radar-5's plans, which cost every plan from two stated tables instead of
+claim hygiene. Radar-7 keeps radar-6's plans, which cost every plan from two stated tables instead of
 one flat gas figure: a **per-chain cost table** (what one transaction
 costs on the working chain — about $4.50 on Ethereum, $0.08 on Base,
 $0.02 on Solana — what funding a fresh wallet there costs, and which
