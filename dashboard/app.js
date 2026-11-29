@@ -1,4 +1,4 @@
-// Token Radar dashboard (model radar-6). Reads window.RADAR, written beside
+// Token Radar dashboard (model radar-7). Reads window.RADAR, written beside
 // dashboard/ by main.ts from the same board board.json carries - the farm
 // plans shown here are the board's own farm_steps, not a second derivation.
 // No network: every byte it renders is in data.js.
@@ -79,7 +79,7 @@
         el('h1', { text: 'Every protocol that records no token, ranked by what its launch could be worth' }),
         el('p', null, 'The board ranks ', el('b', { text: DATA.board_size + ' protocols' }),
           ' that record no token in the snapshot - all ', el('b', { text: DATA.watchlist_size + ' watchlist protocols' }),
-          ' at or above ' + fmtUsd(DATA.floor_usd) + ' TVL, plus ' + DATA.early_size + ' earlier ones below that floor. ',
+          ' at or above ' + fmtUsd(DATA.floor_usd) + ' TVL, plus ' + DATA.early_size + ' earlier ones below that floor and ' + DATA.above_floor_size + ' more above the floor that are not on the watchlist. ',
           'A further ', el('b', { text: DATA.proxy_size + ' protocols' }),
           ' record no token either, but their value already trades by proxy through a parent token or business; they are not ranked and sit in their own section below. ',
           'A protocol records no token yet is not proof it has none: DefiLlama\'s record is what the radar reads. ',
@@ -101,7 +101,7 @@
       el('h2', { text: 'The value model, stated plainly' }),
       el('p', { text: DATA.model_summary }),
       el('div', { class: 'formula', text: 'implied = round( TVL x category multiple x momentum x maturity x breadth x plausibility )' }),
-      el('p', { text: 'The plausibility step is the separation below the board: bridges, staking products, exchanges, versioned re-releases and wrapped, staked or exchange-branded products already trade through a parent token or business, so radar-6 does not rank them. They sit in their own section - Already trading by proxy - each with its reason and its farm plan, and the 4% plausibility factor still prices the reference value shown there. What they no longer do is take ranked places from protocols still waiting on a launch of their own.' }),
+      el('p', { text: 'The plausibility step is the separation below the board: bridges, staking products, exchanges, versioned re-releases and wrapped, staked or exchange-branded products already trade through a parent token or business, so radar-7 does not rank them. They sit in their own section - Already trading by proxy - each with its reason and its farm plan, and the 4% plausibility factor still prices the reference value shown there. What they no longer do is take ranked places from protocols still waiting on a launch of their own.' }),
       el('p', { text: 'Category multiples measured from this snapshot\'s ' + DATA.peers.tokenized_peers + ' tokenized protocols (global median x' + DATA.peers.global_ratio.toFixed(3) + '):' }),
       el('div', { class: 'peers' }, chips));
   }
@@ -272,7 +272,7 @@
         line('Breadth multiplier', 'x' + row.breadth_multiplier.toFixed(4)),
         line('Launch plausibility', 'x' + row.plausibility_factor.toFixed(2)),
         el('div', { class: 'total' }, el('span', { text: 'Implied value' }), el('b', { text: fmtUsd(row.implied_value_usd) }))),
-      row.plausibility_reason ? el('p', { class: 'sub', text: 'Why this protocol is not ranked: ' + row.plausibility_reason + '. Its value already trades through a parent token or business, so radar-6 tracks it in the unranked proxy section instead of the board; the implied value above carries the model\'s 0.04 launch-plausibility factor as a reference.' }) : null,
+      row.plausibility_reason ? el('p', { class: 'sub', text: 'Why this protocol is not ranked: ' + row.plausibility_reason + '. Its value already trades through a parent token or business, so radar-7 tracks it in the unranked proxy section instead of the board; the implied value above carries the model\'s 0.04 launch-plausibility factor as a reference.' }) : null,
       el('p', { class: 'sub', text: 'Model ' + DATA.model_version + ': the same function scores every protocol on the board; no name is special-cased. An estimate, not a price.' })));
     var fs = row.farm_summary;
     dialog.appendChild(el('section', { class: 'detail-section' },
