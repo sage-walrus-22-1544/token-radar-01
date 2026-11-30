@@ -1,5 +1,14 @@
-// Token Radar model v7: one sealed snapshot in, one ranked board out.
-// (v7 keeps v6's values, ranking and farm plans exactly - every
+// Token Radar model v8: one sealed snapshot in, one ranked board out.
+// (v8 keeps v7's values, ranking and farm plans exactly - every
+// protocol's implied value, its farm plan and its place on the board are
+// unchanged - and states how wide each value could plausibly be. The
+// median multiple behind a point estimate hides how widely the peer
+// multiples spread, so a single number overstates the model's precision:
+// v8 carries, for every row, the implied value at the 25th- and
+// 75th-percentile multiple of the same peer set the median comes from,
+// and the dashboard shows that range beside the point estimate. The
+// ranking still uses the median multiple alone.
+// v7 keeps v6's values, ranking and farm plans exactly - every
 // protocol's implied value, its farm plan and its place on the board are
 // unchanged - and fixes the counts the dashboard states about its own
 // board. v6's lede counted every non-watchlist row as "earlier ones
@@ -94,7 +103,7 @@ export interface Snapshot {
   watchlist: string[];
 }
 
-export const MODEL_VERSION = 'radar-7';
+export const MODEL_VERSION = 'radar-8';
 
 /** Categories need at least this many tokenized peers before their own median is trusted. */
 export const MIN_PEERS = 3;
@@ -134,8 +143,11 @@ export const EXCHANGE_PREFIXES = ['Binance', 'Coinbase', 'Bybit', 'Kraken', 'Bit
 /** The peer statistics the model derived from one snapshot, stated for the dashboard. */
 export interface PeerStats {
   global_ratio: number;
+  /** The 25th and 75th percentile of all tokenized peers' ratios: the spread the median hides. */
+  global_p25: number;
+  global_p75: number;
   tokenized_peers: number;
-  by_category: Record<string, { peers: number; ratio: number }>;
+  by_category: Record<string, { peers: number; ratio: number; p25: number; p75: number }>;
 }
 
 /** A farm plan's totals, added up from the same figures its steps state. */
@@ -168,11 +180,17 @@ export interface BoardRow {
     category_ratio: number;
     ratio_source: 'category' | 'global';
     category_peers: number;
+    /** The 25th and 75th percentile of the same peer set the multiple comes from. */
+    ratio_p25: number;
+    ratio_p75: number;
     momentum_multiplier: number;
     maturity_multiplier: number;
     breadth_multiplier: number;
     plausibility_factor: number;
     plausibility_reason: string | null;
+    /** The implied value at the 25th- and 75th-percentile multiple: the plausible range of the point estimate. */
+    range_low_usd: number;
+    range_high_usd: number;
   };
   farm_steps: string[];
   farm_summary: FarmSummary;
@@ -205,11 +223,15 @@ export interface RadarRow {
   implied_value_usd: number;
   category_ratio: number;
   ratio_source: 'category' | 'global';
+  ratio_p25: number;
+  ratio_p75: number;
   momentum_multiplier: number;
   maturity_multiplier: number;
   breadth_multiplier: number;
   plausibility_factor: number;
   plausibility_reason: string | null;
+  range_low_usd: number;
+  range_high_usd: number;
   farm_steps: string[];
   farm_summary: FarmSummary;
 }
@@ -256,6 +278,16 @@ function median(values: number[]): number {
   const s = [...values].sort((a, b) => a - b);
   const mid = Math.floor(s.length / 2);
   return s.length % 2 === 1 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
+}
+
+/** A percentile of a non-empty list, by linear interpolation on the sorted copy. */
+function quantile(values: number[], q: number): number {
+  const s = [...values].sort((a, b) => a - b);
+  if (s.length === 1) return s[0]!;
+  const pos = q * (s.length - 1);
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  return s[lo]! + (s[hi]! - s[lo]!) * (pos - lo);
 }
 
 /** A whole day count from listed_at to as_of, clamped at zero; null when either date is absent or bad. */
@@ -308,7 +340,7 @@ export function plausibility(p: SnapshotProtocol): { factor: number; reason: str
   return { factor: 1, reason: null };
 }
 
-/** The peer multiples of one snapshot: a median mcap/TVL per category and one global median. */
+/** The peer multiples of one snapshot: a median mcap/TVL per category and one global median, each with its 25th-75th percentile spread. */
 export function peerStats(snapshot: Snapshot): PeerStats {
   const ratiosByCategory = new Map<string, number[]>();
   const all: number[] = [];
@@ -322,39 +354,48 @@ export function peerStats(snapshot: Snapshot): PeerStats {
     list.push(ratio);
     ratiosByCategory.set(key, list);
   }
-  const by_category: Record<string, { peers: number; ratio: number }> = {};
+  const by_category: Record<string, { peers: number; ratio: number; p25: number; p75: number }> = {};
   for (const [key, list] of [...ratiosByCategory.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
-    by_category[key] = { peers: list.length, ratio: round4(clamp(median(list), RATIO_FLOOR, RATIO_CAP)) };
+    by_category[key] = {
+      peers: list.length,
+      ratio: round4(clamp(median(list), RATIO_FLOOR, RATIO_CAP)),
+      p25: round4(clamp(quantile(list, 0.25), RATIO_FLOOR, RATIO_CAP)),
+      p75: round4(clamp(quantile(list, 0.75), RATIO_FLOOR, RATIO_CAP)),
+    };
   }
   return {
     global_ratio: all.length > 0 ? round4(clamp(median(all), RATIO_FLOOR, RATIO_CAP)) : 0.25,
+    global_p25: all.length > 0 ? round4(clamp(quantile(all, 0.25), RATIO_FLOOR, RATIO_CAP)) : 0.25,
+    global_p75: all.length > 0 ? round4(clamp(quantile(all, 0.75), RATIO_FLOOR, RATIO_CAP)) : 0.25,
     tokenized_peers: all.length,
     by_category,
   };
 }
 
-/** The multiple one protocol is valued at, and where it came from. */
-function multipleFor(p: SnapshotProtocol, peers: PeerStats): { ratio: number; source: 'category' | 'global'; count: number } {
+/** The multiple one protocol is valued at, and where it came from - with the same peer set's 25th-75th percentile spread. */
+function multipleFor(p: SnapshotProtocol, peers: PeerStats): { ratio: number; source: 'category' | 'global'; count: number; p25: number; p75: number } {
   const entry = p.category === null ? undefined : peers.by_category[p.category];
-  if (entry !== undefined && entry.peers >= MIN_PEERS) return { ratio: entry.ratio, source: 'category', count: entry.peers };
-  return { ratio: peers.global_ratio, source: 'global', count: entry?.peers ?? 0 };
+  if (entry !== undefined && entry.peers >= MIN_PEERS) return { ratio: entry.ratio, source: 'category', count: entry.peers, p25: entry.p25, p75: entry.p75 };
+  return { ratio: peers.global_ratio, source: 'global', count: entry?.peers ?? 0, p25: peers.global_p25, p75: peers.global_p75 };
 }
 
-/** The adjustment factors, the plausibility classification and the implied value of one pre-token protocol. */
+/** The adjustment factors, the plausibility classification and the implied value of one pre-token protocol - plus the plausible range of that value at the peer set's 25th- and 75th-percentile multiple, same adjustments, same plausibility factor. */
 export function impliedValue(
   p: SnapshotProtocol,
   asOf: string,
   peers: PeerStats,
-): { implied: number; age: number | null; ratio: number; source: 'category' | 'global'; peers: number; momentum: number; maturity: number; breadth: number; plausibility_factor: number; plausibility_reason: string | null } {
+): { implied: number; range_low: number; range_high: number; age: number | null; ratio: number; source: 'category' | 'global'; peers: number; p25: number; p75: number; momentum: number; maturity: number; breadth: number; plausibility_factor: number; plausibility_reason: string | null } {
   const age = ageDays(asOf, p.listed_at);
-  const { ratio, source, count } = multipleFor(p, peers);
+  const { ratio, source, count, p25, p75 } = multipleFor(p, peers);
   const growth = p.change_7d === null ? 0 : clamp(p.change_7d, MOMENTUM_FLOOR, MOMENTUM_CAP);
   const momentum = p.change_7d === null ? 1 : 1 + (growth / 100) * MOMENTUM_WEIGHT;
   const maturity = age === null ? UNKNOWN_MATURITY : MATURITY_FLOOR + (Math.min(age, MATURITY_DAYS) / MATURITY_DAYS) * MATURITY_RANGE;
   const breadth = 1 + BREADTH_PER_CHAIN * Math.min(Math.max(p.chains.length - 1, 0), BREADTH_MAX_EXTRA);
   const proxy = plausibility(p);
   const implied = Math.max(1, Math.round(p.tvl_usd * ratio * momentum * maturity * breadth * proxy.factor));
-  return { implied, age, ratio, source, peers: count, momentum, maturity, breadth, plausibility_factor: proxy.factor, plausibility_reason: proxy.reason };
+  const range_low = Math.max(1, Math.round(p.tvl_usd * p25 * momentum * maturity * breadth * proxy.factor));
+  const range_high = Math.max(1, Math.round(p.tvl_usd * p75 * momentum * maturity * breadth * proxy.factor));
+  return { implied, range_low, range_high, age, ratio, source, peers: count, p25, p75, momentum, maturity, breadth, plausibility_factor: proxy.factor, plausibility_reason: proxy.reason };
 }
 
 // ---------------------------------------------------------------- farm plans
@@ -682,11 +723,16 @@ export function buildBoard(snapshot: Snapshot): { board: BoardRow[]; proxies: Bo
       category_ratio: s.v.ratio,
       ratio_source: s.v.source,
       category_peers: s.v.peers,
+      ratio_p25: s.v.p25,
+      ratio_p75: s.v.p75,
       momentum_multiplier: round4(s.v.momentum),
       maturity_multiplier: round4(s.v.maturity),
       breadth_multiplier: round4(s.v.breadth),
       plausibility_factor: s.v.plausibility_factor,
       plausibility_reason: s.v.plausibility_reason,
+      // The tie-nudge above lowers the point estimate by $1 steps; the range is clamped to still bracket it.
+      range_low_usd: Math.min(s.v.range_low, s.v.implied),
+      range_high_usd: Math.max(s.v.range_high, s.v.implied),
     },
     farm_steps: farmSteps(s.p, s.v.age),
     farm_summary: farmSummary(s.p, s.v.age),
@@ -728,7 +774,10 @@ const MODEL_SUMMARY =
   'waiting to happen. Its implied value still carries a launch-plausibility factor of 0.04 as a reference, and its ' +
   'row says why - but it is not ranked: it is tracked in a separate, unranked section of the dashboard, so the ' +
   'ranking holds only protocols whose value does not yet trade anywhere. Every figure is computed ' +
-  'from the snapshot at run time.';
+  'from the snapshot at run time. A single number overstates how precisely a launch can be valued: ' +
+  'the peer multiples behind a category median spread widely, so each row also carries the implied ' +
+  'value at its peer set\'s 25th- and 75th-percentile multiple - the plausible range the detail view ' +
+  'shows beside the point estimate. The ranking still uses the median multiple alone.';
 
 /** Everything the dashboard renders, from the snapshot. */
 export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: RadarData } {
@@ -748,11 +797,15 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
     implied_value_usd: r.implied_value_usd,
     category_ratio: r.model.category_ratio,
     ratio_source: r.model.ratio_source,
+    ratio_p25: r.model.ratio_p25,
+    ratio_p75: r.model.ratio_p75,
     momentum_multiplier: r.model.momentum_multiplier,
     maturity_multiplier: r.model.maturity_multiplier,
     breadth_multiplier: r.model.breadth_multiplier,
     plausibility_factor: r.model.plausibility_factor,
     plausibility_reason: r.model.plausibility_reason,
+    range_low_usd: r.model.range_low_usd,
+    range_high_usd: r.model.range_high_usd,
     farm_steps: r.farm_steps,
     farm_summary: r.farm_summary,
   });
