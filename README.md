@@ -15,7 +15,7 @@ whose value does not already trade by proxy** by an implied launch value,
 tracks the proxy products separately and unranked, and writes a static
 dashboard a reader can use.
 
-## The value model (radar-7)
+## The value model (radar-8)
 
 Every figure is computed from the snapshot at run time; no protocol is
 hand-valued.
@@ -23,7 +23,9 @@ hand-valued.
 1. **Peer multiple** — for tokenized protocols, ratio = market cap / TVL.
    Per category the model takes the **median** ratio of that category's
    tokenized peers (categories with fewer than 3 peers, or none, fall back
-   to the global median), clamped to [0.02, 3].
+   to the global median), clamped to [0.02, 3]. It also records the same
+   peer set's 25th- and 75th-percentile multiples: the spread the median
+   hides.
 2. **Base** = TVL × category multiple.
 3. **Adjustments** — 7-day TVL momentum (×0.83–1.35), maturity from how
    long the protocol has run while recording no token (×0.75–1.25, age
@@ -38,7 +40,7 @@ hand-valued.
    carrying the whole word *wrapped*, *staked* or *staking*; or a name
    beginning with an exchange's name (Binance, Coinbase, Bybit, Kraken,
    Bitget, OKX, Bitfinex, Gemini). Such a protocol is **not ranked**:
-   radar-7 moves it out of the board into a separate, unranked section
+   radar-8 moves it out of the board into a separate, unranked section
    of the dashboard — badged TRADES BY PROXY, with the reason (e.g.
    *wrapped product: value trades via parent token*) and its farm plan —
    and its implied value is still computed with the **0.04** factor as a
@@ -49,15 +51,24 @@ hand-valued.
    runs over the full records-no-token set first, and the ranked board
    is the genuine rows of that order — 198 of this snapshot's 342 — so
    every ranked row keeps exactly the value radar-5 gave it.
+6. **Plausible range** — a single number overstates how precisely a
+   launch can be valued, because the peer multiples behind a category
+   median spread widely. So every row also carries the implied value at
+   its peer set's 25th- and 75th-percentile multiple, with the same
+   adjustments and plausibility factor applied: the detail view shows
+   that range beside the point estimate. The ranking still uses the
+   median multiple alone.
 
-Radar-7 keeps radar-6's values, ranking and farm plans exactly and
-changes only the counts the dashboard states about its own board:
-radar-6's lede counted every non-watchlist row as an "earlier one below
-that floor", but 20 of the 158 non-watchlist rows sit at or above the
-$50M floor. Radar-7 counts the groups separately — 40 watchlist
-protocols at or above the floor, 138 earlier ones below it, and 20 more
-above the floor that are not on the watchlist — so the lede's
-arithmetic (40 + 138 + 20 = 198) matches the board it describes.
+Radar-8 keeps radar-7's values, ranking and farm plans exactly and
+adds only the plausible range in step 6. Radar-7 kept radar-6's values,
+ranking and farm plans exactly and changed only the counts the
+dashboard states about its own board: radar-6's lede counted every
+non-watchlist row as an "earlier one below that floor", but 20 of the
+158 non-watchlist rows sit at or above the $50M floor. Radar-7 counts
+the groups separately — 40 watchlist protocols at or above the floor,
+138 earlier ones below it, and 20 more above the floor that are not on
+the watchlist — so the lede's arithmetic (40 + 138 + 20 = 198) matches
+the board it describes.
 
 Each board row — and each row of the unranked proxy section — also
 carries a five-step farm plan generated from the
