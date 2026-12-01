@@ -1,5 +1,12 @@
-// Token Radar model v8: one sealed snapshot in, one ranked board out.
-// (v8 keeps v7's values, ranking and farm plans exactly - every
+// Token Radar model v9: one sealed snapshot in, one ranked board out.
+// (v9 keeps v8's values, ranking and farm plans exactly - every
+// protocol's implied value, its farm plan and its place on the board are
+// unchanged - and states the evidence behind each multiple: for every
+// row, the detail view names how many tokenized peers set the multiple
+// (or that it fell back to the global median) and shows the 25th- and
+// 75th-percentile spread of those multiples beside the point estimate.
+// The ranking still uses the median multiple alone.
+// v8 keeps v7's values, ranking and farm plans exactly - every
 // protocol's implied value, its farm plan and its place on the board are
 // unchanged - and states how wide each value could plausibly be. The
 // median multiple behind a point estimate hides how widely the peer
@@ -103,7 +110,7 @@ export interface Snapshot {
   watchlist: string[];
 }
 
-export const MODEL_VERSION = 'radar-8';
+export const MODEL_VERSION = 'radar-9';
 
 /** Categories need at least this many tokenized peers before their own median is trusted. */
 export const MIN_PEERS = 3;
@@ -223,6 +230,8 @@ export interface RadarRow {
   implied_value_usd: number;
   category_ratio: number;
   ratio_source: 'category' | 'global';
+  /** How many tokenized peers set this multiple (0 when it fell back to the global median). */
+  category_peers: number;
   ratio_p25: number;
   ratio_p75: number;
   momentum_multiplier: number;
@@ -777,7 +786,9 @@ const MODEL_SUMMARY =
   'from the snapshot at run time. A single number overstates how precisely a launch can be valued: ' +
   'the peer multiples behind a category median spread widely, so each row also carries the implied ' +
   'value at its peer set\'s 25th- and 75th-percentile multiple - the plausible range the detail view ' +
-  'shows beside the point estimate. The ranking still uses the median multiple alone.';
+  'shows beside the point estimate, together with how many tokenized peers set the multiple and the ' +
+  'spread of their multiples, so a multiple resting on three peers reads differently from one resting ' +
+  'on thirty. The ranking still uses the median multiple alone.';
 
 /** Everything the dashboard renders, from the snapshot. */
 export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: RadarData } {
@@ -797,6 +808,7 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
     implied_value_usd: r.implied_value_usd,
     category_ratio: r.model.category_ratio,
     ratio_source: r.model.ratio_source,
+    category_peers: r.model.category_peers,
     ratio_p25: r.model.ratio_p25,
     ratio_p75: r.model.ratio_p75,
     momentum_multiplier: r.model.momentum_multiplier,
