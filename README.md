@@ -15,7 +15,7 @@ whose value does not already trade by proxy** by an implied launch value,
 tracks the proxy products separately and unranked, and writes a static
 dashboard a reader can use.
 
-## The value model (radar-8)
+## The value model (radar-9)
 
 Every figure is computed from the snapshot at run time; no protocol is
 hand-valued.
@@ -40,7 +40,7 @@ hand-valued.
    carrying the whole word *wrapped*, *staked* or *staking*; or a name
    beginning with an exchange's name (Binance, Coinbase, Bybit, Kraken,
    Bitget, OKX, Bitfinex, Gemini). Such a protocol is **not ranked**:
-   radar-8 moves it out of the board into a separate, unranked section
+   the model moves it out of the board into a separate, unranked section
    of the dashboard — badged TRADES BY PROXY, with the reason (e.g.
    *wrapped product: value trades via parent token*) and its farm plan —
    and its implied value is still computed with the **0.04** factor as a
@@ -58,6 +58,14 @@ hand-valued.
    adjustments and plausibility factor applied: the detail view shows
    that range beside the point estimate. The ranking still uses the
    median multiple alone.
+
+Radar-9 keeps radar-8's values, ranking and farm plans exactly and
+adds only the peer evidence behind each multiple: the detail view
+names how many tokenized peers set the multiple — or that it fell back
+to the global median where a category has fewer than 3 tokenized peers
+— and shows the 25th–75th percentile spread of those multiples beside
+the point estimate, so a multiple resting on three peers reads
+differently from one resting on thirty.
 
 Radar-8 keeps radar-7's values, ranking and farm plans exactly and
 adds only the plausible range in step 6. Radar-7 kept radar-6's values,
